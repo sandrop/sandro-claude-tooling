@@ -87,7 +87,7 @@
       "source": {
         "source": "github",
         "repo": "sandrop/quiver",
-        "ref": "v0.10.1"
+        "ref": "v0.10.3"
       },
       "description": "Pick a saved command from a curated TOML pool and insert it into the Claude Code prompt",
       "keywords": [
@@ -96,7 +96,7 @@
         "toml",
         "mod"
       ],
-      "version": "0.10.1"
+      "version": "0.10.3"
     }
   ],
   "renames": {
