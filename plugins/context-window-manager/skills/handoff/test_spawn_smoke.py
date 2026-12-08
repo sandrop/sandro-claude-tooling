@@ -61,6 +61,8 @@ elif args[0] == "read-screen":
     print(screen.read_text() if shown else "")
 elif args[0] == "send":
     sys.exit(rc("send_rc"))
+elif args[0] == "send-key":
+    sys.exit(rc("send_key_rc"))
 """
 
 
@@ -214,8 +216,10 @@ def test_create_path_exact_call_sequence(fake):
             "yellow",
         ],
         ["read-screen", "--workspace", "workspace:9"],
-        ["send", "--workspace", "workspace:9", "/color yellow\\n"],
-        ["send", "--workspace", "workspace:9", RESUME + "\\n"],
+        ["send", "--workspace", "workspace:9", "/color yellow"],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
+        ["send", "--workspace", "workspace:9", RESUME],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
     ]
 
 
@@ -239,7 +243,8 @@ def test_no_config_increments_name_inherits_color_and_skips_slash_color(fake):
             "--color",
             "#283593",
         ],
-        ["send", "--workspace", "workspace:9", RESUME + "\\n"],
+        ["send", "--workspace", "workspace:9", RESUME],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
     ]
 
 
@@ -254,7 +259,28 @@ def test_reuse_path_only_sends_resume_line(fake):
     fake.setup(_workspaces(existing), _groups(("workspace:5", "workspace:6")))
     out = fake.run()
     assert (out["status"], out["ref"]) == ("reused", "workspace:6")
-    assert fake.mutating() == [["send", "--workspace", "workspace:6", RESUME + "\\n"]]
+    assert fake.mutating() == [
+        ["send", "--workspace", "workspace:6", RESUME],
+        ["send-key", "--workspace", "workspace:6", "Enter"],
+    ]
+
+
+def test_reuse_path_enter_failure_falls_back_to_paste(fake):
+    existing = {
+        "id": "X",
+        "ref": "workspace:6",
+        "title": "task42-B-implement",
+        "custom_color": "#7D6608",
+        "current_directory": "/elsewhere",
+    }
+    fake.setup(_workspaces(existing), _groups(("workspace:5", "workspace:6")))
+    (fake.dir / "send_key_rc").write_text("1")
+    out = fake.run()
+    assert out["status"] == "skipped"
+    assert out["reason"].startswith("could not send to existing task42-B-implement")
+    assert out["notices"] == [
+        f"clear the prompt first, then paste this in the new session by hand: {RESUME}"
+    ]
 
 
 def test_same_name_outside_callers_group_is_not_reused(fake):
@@ -376,8 +402,10 @@ def test_rename_confirmed_after_empty_polls_then_sends(fake):
         poll,
         poll,
         poll,
-        ["send", "--workspace", "workspace:9", "/color yellow\\n"],
-        ["send", "--workspace", "workspace:9", RESUME + "\\n"],
+        ["send", "--workspace", "workspace:9", "/color yellow"],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
+        ["send", "--workspace", "workspace:9", RESUME],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
     ]
 
 
@@ -389,9 +417,11 @@ def test_rejected_sidebar_color_is_a_notice_and_spawn_continues(fake):
     out = fake.run()
     assert (out["status"], out["ref"]) == ("spawned", "workspace:9")
     assert any("could not set sidebar color yellow" in n for n in out["notices"])
-    assert fake.mutating()[-2:] == [
-        ["send", "--workspace", "workspace:9", "/color yellow\\n"],
-        ["send", "--workspace", "workspace:9", RESUME + "\\n"],
+    assert fake.mutating()[-4:] == [
+        ["send", "--workspace", "workspace:9", "/color yellow"],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
+        ["send", "--workspace", "workspace:9", RESUME],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
     ]
 
 
@@ -402,12 +432,57 @@ def test_failed_sends_after_create_keep_ref_and_give_paste_line(fake):
     (fake.dir / "send_rc").write_text("1")
     out = fake.run()
     assert (out["status"], out["ref"]) == ("spawned", "workspace:9")
-    assert [c for c in fake.calls() if c[0] == "send"] == [
-        ["send", "--workspace", "workspace:9", "/color yellow\\n"],
-        ["send", "--workspace", "workspace:9", RESUME + "\\n"],
+    # send fails, so no Enter follows it, and the resume line is never typed
+    # behind a /color that may still sit in the prompt.
+    assert [c for c in fake.calls() if c[0].startswith("send")] == [
+        ["send", "--workspace", "workspace:9", "/color yellow"],
     ]
-    assert any("could not send /color yellow" in n for n in out["notices"])
-    assert any("resume line" in n and RESUME in n for n in out["notices"])
+    (notice,) = out["notices"]
+    assert notice.startswith("could not send /color yellow (cmux send exited 1)")
+    assert notice.endswith(
+        f"; clear the prompt first, then paste this in the new session by hand: {RESUME}"
+    )
+
+
+def test_color_enter_failure_stops_before_the_resume_line(fake):
+    fake.setup(
+        _workspaces(), _groups(), screen="Session renamed to: task42-B-implement"
+    )
+    (fake.dir / "send_key_rc").write_text("1")
+    out = fake.run()
+    assert (out["status"], out["ref"]) == ("spawned", "workspace:9")
+    # /color was typed but not submitted, so the resume line must not follow it.
+    assert [c for c in fake.calls() if c[0].startswith("send")] == [
+        ["send", "--workspace", "workspace:9", "/color yellow"],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
+    ]
+    (notice,) = out["notices"]
+    assert notice.startswith("could not send /color yellow (cmux send-key exited 1)")
+    assert notice.endswith(
+        f"; clear the prompt first, then paste this in the new session by hand: {RESUME}"
+    )
+
+
+def test_create_path_resume_enter_failure_gives_paste_line(fake):
+    fake.setup(
+        _workspaces(),
+        _groups(),
+        config=None,
+        screen="Session renamed to: task42-A-plan-2",
+    )
+    (fake.dir / "send_key_rc").write_text("1")
+    out = fake.run()
+    assert (out["status"], out["ref"]) == ("spawned", "workspace:9")
+    assert [c for c in fake.calls() if c[0].startswith("send")] == [
+        ["send", "--workspace", "workspace:9", RESUME],
+        ["send-key", "--workspace", "workspace:9", "Enter"],
+    ]
+    assert out["notices"] == [
+        (
+            "could not send the resume line (cmux send-key exited 1); "
+            f"clear the prompt first, then paste this in the new session by hand: {RESUME}"
+        )
+    ]
 
 
 def test_unexpected_error_before_create_is_skipped_json(fake):

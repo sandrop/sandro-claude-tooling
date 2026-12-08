@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 - 2026-12-01
+
+- The Step 0 and Step 1 recipes drop their `${...}` expansions. The cobtask-workflow wave-guard backstop (CWF-0223) refuses any Bash call that holds a brace and names `.config/sct`, and every resume binds a handoff path under `~/.config/sct/context-window-manager/`, so a resume in a cobtask repo was refused before it could run. The temp root now comes from `tmp_root="$TMPDIR"` with a `/tmp` fallback when `TMPDIR` is unset or empty, and the binding checks read `[ -n "$explicit_context_file" ]` and `[ -n "$boot_cwd" ]`. Behavior is unchanged. `test_recipe_brace_free.py` fails if a brace comes back into any Step 0 to 3 block, and checks each block against the cached `wave_guard._bash_reason` when it can be imported. SCT-0089.
+
 ## 1.2.0 - 2026-11-11
 
 - A `--context-file` value ending in `and continue` (any case, any spacing) or a `--continue` token now asks resume to skip the Step 4 menu. `bootstrap_cwd.py` and `validator.py` strip one trailing directive before binding the path, so other appended prose still gets the appended-text error. The validator reports `checks.continue_requested` and `report.auto_continue`, which is true only when the directive was supplied and the drift check is clean (same SHA and branch, stored SHA resolvable, cwd match, a clean working tree that has not diverged from the handoff). SCT-0077.

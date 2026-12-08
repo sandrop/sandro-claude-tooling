@@ -11,7 +11,7 @@ from pathlib import Path
 
 ARCHIVE_DIRNAME = "zArchives"  # sibling under SAVE_ROOT; never a repo slug
 CONFIG_NAME = "config.toml"  # file at SAVE_ROOT root; never a slug dir
-DEFAULT_RETENTION_DAYS = 7
+DEFAULT_RETENTION_DAYS = 3
 ENV_DAYS = "SCT_CWM_RETENTION_DAYS"
 
 try:

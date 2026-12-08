@@ -16,6 +16,10 @@ from dataclasses import dataclass
 from config import Config
 
 WEEK_SECONDS = 7 * 24 * 3600
+# Early-week blend: below BLEND_FRAC of the active week, the projection is
+# pulled toward PRIOR_PCT with a weight that fades to zero at BLEND_FRAC.
+PRIOR_PCT = 100.0
+BLEND_FRAC = 1 / 7
 
 
 @dataclass
@@ -136,16 +140,27 @@ def forecast(
         # from. Zero usage projects to zero, not the vacuous "infinite pace".
         projected = float("inf") if used_pct > 0 else 0.0
 
-    day_seconds = _active_day_seconds(cfg)
-    elapsed_active_days = active_elapsed / day_seconds if day_seconds > 0 else 0.0
-    burn_down = used_pct / elapsed_active_days if elapsed_active_days > 0 else 0.0
+    blend = active_total > 0 and frac < BLEND_FRAC
+    if blend:
+        # Early week: a tiny frac makes used/frac explode, so cap overshoot with
+        # a projection that fades from the 100% prior to the naive value.
+        blended = used_pct / BLEND_FRAC + (1 - frac / BLEND_FRAC) * PRIOR_PCT
+        projected = min(projected, blended)
+
+    # Burn rate per active second. In the blend branch it is the rate that
+    # reaches the guarded projection at reset; it equals the naive
+    # used/elapsed rate whenever projected is the naive value.
+    if blend:
+        rate = (projected - used_pct) / active_remaining
+    else:
+        rate = used_pct / active_elapsed if active_elapsed > 0 else 0.0
+    burn_down = rate * _active_day_seconds(cfg)
 
     exhaustion: dt.datetime | None = None
     if used_pct >= 100.0:
         exhaustion = now
-    elif used_pct > 0 and active_elapsed > 0:
-        burn_per_active_second = used_pct / active_elapsed
-        seconds_needed = (100.0 - used_pct) / burn_per_active_second
+    elif used_pct > 0 and rate > 0:
+        seconds_needed = (100.0 - used_pct) / rate
         exhaustion = _walk_active_forward(now, reset_dt, seconds_needed, cfg)
 
     return Forecast(

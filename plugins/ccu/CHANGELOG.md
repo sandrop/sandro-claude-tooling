@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.0 - 2026-12-08
+
+- **Breaking (CLI output):** the `Projected finish:` line always prints a `~`
+  prefix (`~109.8%`, `~inf`), so the ccstatusline widget now shows `~NN.N%`.
+  The line keeps three whitespace fields, so the widget's `awk '{print $3}'`
+  needs no change. To migrate a script that parses that field as a number,
+  strip the leading `~` (and the trailing `%`) before parsing, for example
+  `awk '/Projected finish/{v=$3; sub(/^~/, "", v); sub(/%$/, "", v); print v}'`.
+- SCT-0091: the projection no longer overshoots right after the weekly reset
+  (2.0% used early in the week showed 330.9%). While less than one seventh of
+  the active week has elapsed, the projection is capped by a blend toward a
+  100% prior whose weight fades to zero at one seventh:
+  `min(used / frac, used * 7 + (1 - 7 * frac) * 100)`. The cap is continuous at
+  the boundary, never raises an under-pace projection, and limits each usage
+  point to at most 7 points of projection. See README `Early-week blend`.
+- Burn-down and exhaustion now use the rate that reaches the guarded
+  projection at reset, so early-week burn-down no longer reads 47%/active-day
+  at 2% used. Mid-week and late-week values are unchanged.
+
 ## 0.8.0 - 2026-11-12
 
 - SCT-0083: new `cli/ccu_launch.py`, a stdlib-only launcher that names no ccu

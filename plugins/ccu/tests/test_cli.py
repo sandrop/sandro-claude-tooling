@@ -2,8 +2,10 @@
 
 import datetime as dt
 import json
+import re
 from zoneinfo import ZoneInfo
 
+import pytest
 from ccu_forecast import assess, main, parse_reset
 
 CFG_TEXT = (
@@ -201,6 +203,47 @@ def test_main_rejects_negative_used(tmp_path, capsys):
     err = capsys.readouterr().err
     assert rc == 1
     assert "non-negative" in err
+
+
+def _projected_field(out):
+    # The statusline widget reads this line with awk '{print $3}'.
+    line = next(ln for ln in out.splitlines() if ln.startswith("Projected finish:"))
+    return line.split()[2]
+
+
+@pytest.mark.parametrize("early", [False, True])
+def test_main_pace_always_has_tilde_prefix(tmp_path, capsys, early):
+    now = dt.datetime.now(ZoneInfo("UTC"))
+    if early:
+        cfg = tmp_path / "ccu.yaml"
+        cfg.write_text(
+            'timezone: UTC\nactive_hours:\n  start: "00:00"\n  end: "23:59"\n'
+        )
+        args = [
+            "--used",
+            "2",
+            "--reset",
+            (now + dt.timedelta(days=7, minutes=-1)).isoformat(),
+        ]
+    else:
+        cfg = _write_cfg(tmp_path)
+        args = ["--used", "50", "--reset", (now + dt.timedelta(days=2)).isoformat()]
+    assert main(["--config", str(cfg), *args]) == 0
+    field = _projected_field(capsys.readouterr().out)
+    assert re.fullmatch(r"~\d+\.\d%", field)
+    if early:
+        assert float(field[1:-1]) <= 120.0
+
+
+def test_main_pace_prints_tilde_inf_for_blacked_out_week(tmp_path, capsys):
+    now = dt.datetime.now(ZoneInfo("UTC"))
+    lo = (now - dt.timedelta(days=8)).date().isoformat()
+    hi = (now + dt.timedelta(days=8)).date().isoformat()
+    cfg = tmp_path / "ccu.yaml"
+    cfg.write_text(CFG_TEXT + f'blackouts:\n  - {{ start: "{lo}", end: "{hi}" }}\n')
+    reset = (now + dt.timedelta(days=3)).isoformat()
+    assert main(["--config", str(cfg), "--used", "2", "--reset", reset]) == 0
+    assert _projected_field(capsys.readouterr().out) == "~inf"
 
 
 def test_assess_thresholds():

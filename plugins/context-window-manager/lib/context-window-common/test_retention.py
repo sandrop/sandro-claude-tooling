@@ -13,8 +13,13 @@ def _cfg(tmp_path, text):
     return p
 
 
-def test_retention_days_default_is_7(tmp_path):
-    assert retention.retention_days(env={}, config_path=tmp_path / "x.toml") == 7
+def test_retention_days_default_is_3(tmp_path):
+    assert retention.retention_days(env={}, config_path=tmp_path / "x.toml") == 3
+
+
+def test_retention_days_config_below_default(tmp_path):
+    cfg = _cfg(tmp_path, "[retention]\ndays = 1\n")
+    assert retention.retention_days(env={}, config_path=cfg) == 1
 
 
 def test_retention_days_reads_config(tmp_path):
@@ -24,8 +29,8 @@ def test_retention_days_reads_config(tmp_path):
 
 def test_env_overrides_config(tmp_path):
     cfg = _cfg(tmp_path, "[retention]\ndays = 10\n")
-    env = {"SCT_CWM_RETENTION_DAYS": "3"}
-    assert retention.retention_days(env=env, config_path=cfg) == 3
+    env = {"SCT_CWM_RETENTION_DAYS": "5"}
+    assert retention.retention_days(env=env, config_path=cfg) == 5
 
 
 @pytest.mark.parametrize("raw", ["0", "-3", "x", "soon"])
@@ -53,13 +58,13 @@ def test_retention_days_rejects_bad_config(tmp_path, text):
 
 def test_spawn_only_config_uses_default(tmp_path):
     cfg = _cfg(tmp_path, '[[spawn.stages]]\nsuffix = "A-plan"\n')
-    assert retention.retention_days(env={}, config_path=cfg) == 7
+    assert retention.retention_days(env={}, config_path=cfg) == 3
 
 
 def test_no_tomllib_ignores_config(tmp_path, monkeypatch):
     monkeypatch.setattr(retention, "tomllib", None)
     cfg = _cfg(tmp_path, "[retention]\ndays = 10\n")
-    assert retention.retention_days(env={}, config_path=cfg) == 7
+    assert retention.retention_days(env={}, config_path=cfg) == 3
 
 
 def test_parse_context_timestamp_from_name():
@@ -258,7 +263,7 @@ def test_maybe_prune_notes_skipped_config_without_tomllib(tmp_path, monkeypatch)
     monkeypatch.setattr(retention, "tomllib", None)
     (tmp_path / "config.toml").write_text("[retention]\ndays = 1\n")
     out = retention.maybe_prune(tmp_path, env={})
-    assert out["days"] == 7
+    assert out["days"] == 3
     assert "config_note" in out
 
 
@@ -480,12 +485,36 @@ def test_migrate_cli_dry_run_by_default(tmp_path):
     assert f.exists()
 
 
-def test_maybe_prune_default_keeps_last_7_days(tmp_path):
+def test_maybe_prune_default_keeps_last_3_days(tmp_path):
     from datetime import timedelta
 
     now = datetime.now()  # noqa: DTZ005 - maybe_prune reads the naive local clock
-    _mk(tmp_path, "old-1", f"{now - timedelta(days=8):%Y-%m-%d-%H-%M-%S}")
-    recent = _mk(tmp_path, "new-1", f"{now - timedelta(days=6):%Y-%m-%d-%H-%M-%S}")
+    _mk(tmp_path, "old-1", f"{now - timedelta(days=4):%Y-%m-%d-%H-%M-%S}")
+    recent = _mk(tmp_path, "new-1", f"{now - timedelta(days=2):%Y-%m-%d-%H-%M-%S}")
     out = retention.maybe_prune(tmp_path, env={})
     assert [m.split("/")[1] for m in out["dirs_moved"]] == ["old-1"]
     assert recent.exists()
+
+
+def test_maybe_prune_default_archives_exactly_3_days(tmp_path, monkeypatch):
+    # Freeze maybe_prune's clock at a whole-second instant so the handoff's
+    # filename timestamp is exactly 3 days before the time it is judged
+    # against. A dir one second younger stays, so a strict `>` cutoff fails.
+    from datetime import timedelta
+
+    fixed = datetime(2026, 9, 7, 12, 0, 0)  # noqa: DTZ001 - naive local clock under test
+
+    class _FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return fixed
+
+    monkeypatch.setattr(retention, "datetime", _FrozenDatetime)
+    _mk(tmp_path, "edge-1", f"{fixed - timedelta(days=3):%Y-%m-%d-%H-%M-%S}")
+    young = _mk(
+        tmp_path, "edge-2", f"{fixed - timedelta(days=3, seconds=-1):%Y-%m-%d-%H-%M-%S}"
+    )
+    out = retention.maybe_prune(tmp_path, env={})
+    assert out["days"] == 3
+    assert [m.split("/")[1] for m in out["dirs_moved"]] == ["edge-1"]
+    assert young.exists()

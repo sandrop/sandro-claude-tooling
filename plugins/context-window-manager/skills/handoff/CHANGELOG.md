@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0 - 2026-11-29
+
+- The retention default drops from 7 days to 3. Step 1 now says an archived handoff cannot be resumed, since resume and the conductor never search `zArchives/`. SCT-0088.
+
 ## 1.3.0 - 2026-11-12
 
 - `checks.retention` now reports `days` and `dirs_moved`. The pre-flight runs on every handoff and moves each slug dir whose newest handoff is at least N days old, whole, into `zArchives/YYYY-MM/<slug>/`. N comes from `[retention] days` in config.toml or `SCT_CWM_RETENTION_DAYS`; the default drops from 30 days to 7. SCT-0081.

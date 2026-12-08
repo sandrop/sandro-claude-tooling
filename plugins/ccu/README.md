@@ -27,6 +27,30 @@ don't. `ccu` only counts hours inside `active_hours` and skips `blackouts`
 (travel, vacation), so the projection reflects the pace you actually set during
 the hours you work.
 
+## Early-week blend
+
+Right after the weekly reset, very little active time has elapsed, so the raw
+projection `used / frac` explodes: 2.0% used after 0.6% of the active week
+projected to 330.9%. While `frac` (the elapsed share of active time) is below
+`BLEND_FRAC = 1/7`, ccu caps the projection with a blend toward a 100% prior:
+
+```text
+blended   = used / BLEND_FRAC + (1 - frac / BLEND_FRAC) * 100
+projected = min(used / frac, blended)
+```
+
+The prior's weight fades to zero at one seventh of the active week, where the
+blend meets the raw projection, so there is no jump. The `min` only pulls
+overshoot down: 0% used at week start still projects 0%. In the example above
+the projection becomes about 109.8%, and one more usage point moves it by at
+most 7 points. The blend crosses 100% exactly when the raw projection does, so
+an over-pace projection stays above 100% and an under-pace one stays at or
+below it. The verdict text can still soften, because the verdict calls anything
+up to 105% "Right at the line": a raw 200% that blends to about 103.5% reads
+"Right at the line" rather than "Far over budget". Burn-down and exhaustion use
+the matching rate, `(projected - used) / remaining active time`, so all three
+outputs agree.
+
 ## Config
 
 ### Default location
@@ -149,7 +173,8 @@ step. In `~/.config/ccstatusline/settings.json`:
 ```
 
 The tap writes the file before it runs the forecast, so the widget shows the
-number from the current render (for example `78.0%`).
+number from the current render (for example `~78.0%`). The `~` marks the value
+as an estimate and is always printed.
 
 Do not wrap `npx -y ccstatusline@latest` (or any other ccstatusline command)
 inside a ccstatusline widget. ccstatusline would render the widget, the widget

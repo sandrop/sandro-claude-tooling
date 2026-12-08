@@ -331,3 +331,36 @@ def test_without_tomllib_present_config_skips_naming_path(no_tomllib, tmp_path):
     assert result["reason"] == (
         f"bad spawn config: {cfg}: reading it needs Python 3.11+ (tomllib)"
     )
+
+
+def _record_cmux(monkeypatch, results):
+    """Replace _cmux with a recorder; `results` maps the subcommand to its return."""
+    calls = []
+
+    def fake(*args):
+        calls.append(args)
+        return results.get(args[0], "")
+
+    monkeypatch.setattr(spawn, "_cmux", fake)
+    return calls
+
+
+def test_send_types_line_then_presses_enter(monkeypatch):
+    calls = _record_cmux(monkeypatch, {})
+    assert spawn._send("workspace:9", "LINE") is True
+    assert calls == [
+        ("send", "--workspace", "workspace:9", "LINE"),
+        ("send-key", "--workspace", "workspace:9", "Enter"),
+    ]
+
+
+def test_send_failure_skips_enter(monkeypatch):
+    calls = _record_cmux(monkeypatch, {"send": None})
+    assert spawn._send("workspace:9", "LINE") is False
+    assert calls == [("send", "--workspace", "workspace:9", "LINE")]
+
+
+def test_send_enter_failure_returns_false(monkeypatch):
+    calls = _record_cmux(monkeypatch, {"send-key": None})
+    assert spawn._send("workspace:9", "LINE") is False
+    assert [c[0] for c in calls] == ["send", "send-key"]

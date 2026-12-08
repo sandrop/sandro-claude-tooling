@@ -12,7 +12,7 @@
       "name": "context-window-manager",
       "source": "./plugins/context-window-manager",
       "description": "Session context-window handoff and resume: save session state to a home-scoped, per-repo CONTEXT-*.md file and resume from it with git-drift and stale-reference checks.",
-      "version": "1.4.1",
+      "version": "1.5.1",
       "keywords": [
         "context-window",
         "session-handoff",
@@ -25,7 +25,7 @@
       "name": "ccu",
       "source": "./plugins/ccu",
       "description": "Forecast weekly Claude Code quota usage: project a finish percentage, per-active-day burn-down rate, and exhaustion date from current usage and the next reset, weighting elapsed time by configured active hours and blackout days.",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "keywords": [
         "ccu",
         "claude-code-usage",
@@ -42,7 +42,7 @@
         "ref": "main"
       },
       "description": "Deterministic, composable cobtask workflow for Claude Code: phase-sequenced task and project workflows with embedded checkbox state, configurable pause gates, and LAND/REVIEW stages.",
-      "version": "0.13.2",
+      "version": "0.67.0",
       "keywords": [
         "cobtask",
         "workflow",

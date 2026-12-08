@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.1 - 2026-12-01
+
+- The resume recipe no longer trips the cobtask-workflow wave-guard backstop (CWF-0223). Its Step 0 and Step 1 Bash blocks held `${...}` expansions, and the guard refuses any call with a brace beside a `.config/sct` path, which every resume binds. The blocks are now brace-free with the same behavior (resume skill 1.2.1). Bump the plugin manifest and the marketplace catalog to 1.5.1. SCT-0089.
+
+## 1.5.0 - 2026-11-29
+
+- Behavior change: the retention default drops from 7 days to 3, so the next handoff archives any repo's handoff dir whose newest handoff is 3 or more days old. Resume and the conductor never search `zArchives/`, and resume rejects a `--context-file` path there, so an archived handoff cannot be resumed until its slug dir moves back under the save root. Keep the old window with `[retention] days = 7` in `~/.config/sct/context-window-manager/config.toml` or `SCT_CWM_RETENTION_DAYS=7`. Bump the plugin manifest and the marketplace catalog to 1.5.0. SCT-0088.
+
+## 1.4.2 - 2026-11-28
+
+- A spawned or reused handoff session now submits the resume line on its own. The spawn used to type each line with a trailing `\n` in one `cmux send`, and Claude Code kept that `\n` as a newline in the prompt instead of submitting. The spawn now types the line and then presses Enter with a separate `cmux send-key ... Enter`. When either call fails, the spawn falls back to the paste notice as before, and no Enter follows a failed send. When `/color` cannot be submitted in a new workspace, the spawn stops before typing the resume line, which would otherwise join the unsubmitted `/color` text, and tells you to clear the prompt first. A failed resume-line notice says the same, since the line may already be typed. Bump the plugin manifest and the marketplace catalog to 1.4.2. SCT-0087.
+
 ## 1.4.1 - 2026-11-15
 
 - The handoff `commits:` list is empty on a feature branch with no commits ahead of its base, instead of listing the base branch's last 20 commits; the recent-history fallback now applies only on the base branch itself, on a detached HEAD, or when no base resolves. Bump the plugin manifest and the marketplace catalog to 1.4.1. SCT-0084.

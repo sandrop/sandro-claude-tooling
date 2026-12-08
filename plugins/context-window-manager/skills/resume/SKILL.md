@@ -1,7 +1,7 @@
 ---
 name: resume
-version: 1.2.0
-version-date: 2026-11-11
+version: 1.2.1
+version-date: 2026-12-01
 description: Use when resuming a session after /context-window-manager:handoff, continuing after a context clear, or restoring a task whose active working directory may differ from the recorded handoff CWD.
 ---
 
@@ -27,7 +27,9 @@ Bind the explicit path to `explicit_context_file`, then run. When the user's `--
 
 ```bash
 # cwd-bootstrap-contract
-bootstrap_report="$(mktemp "${TMPDIR:-/tmp}/cwm-resume-bootstrap.XXXXXX")"
+tmp_root="$TMPDIR"
+[ -n "$tmp_root" ] || tmp_root=/tmp
+bootstrap_report="$(mktemp "$tmp_root/cwm-resume-bootstrap.XXXXXX")"
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/resume/bootstrap_cwd.py" --context-file "$explicit_context_file" > "$bootstrap_report"
 boot_ok="$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1]))["ok"]).lower())' "$bootstrap_report")"
 boot_do="$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1]))["bootstrap"]).lower())' "$bootstrap_report")"
@@ -67,15 +69,17 @@ Run the resume validator once, preserve its stdout in a unique temporary report 
 Shell state does not survive across Bash tool calls, so bind the recipe's inputs here before running it, exactly as Step 3 rebinds `validator_report_file`. These two bindings are independent. Bind `explicit_context_file` whenever the user supplied `--context-file` in ANY form (a basename, an absolute path, or a tilde path), so the recipe always forwards the requested selection to the validator instead of falling back to the newest handoff; a basename resolves against the current repo's `save_dir`. Bind `boot_cwd` only when Step 0 actually ran and bootstrapped (an absolute or tilde path with a recorded code CWD): set it to the directory Step 0 printed as `bootstrapped code CWD`, so the recipe re-enters repo B before validating. A basename selection skips Step 0 and leaves `boot_cwd` unset (no cross-repo `cd`), while still forwarding the name. With no `--context-file` at all, leave both unset and the recipe runs the argument-less discovery form unchanged:
 
 ```bash
-validator_report_file="$(mktemp "${TMPDIR:-/tmp}/cwm-resume.XXXXXX")"
-if [ -n "${explicit_context_file:-}" ]; then
+tmp_root="$TMPDIR"
+[ -n "$tmp_root" ] || tmp_root=/tmp
+validator_report_file="$(mktemp "$tmp_root/cwm-resume.XXXXXX")"
+if [ -n "$explicit_context_file" ]; then
   # Step 0 bootstrapped from an explicit --context-file. Its `cd` did not
   # persist into this shell, so re-enter the bootstrapped directory here (bind
   # boot_cwd to the path Step 0 printed as 'bootstrapped code CWD') before
   # running the validator, then forward the exact bound explicit path. The
   # validator resolves the handoff against repo B (the restored repo) and
   # selects the requested file, not whatever is newest in its save_dir.
-  if [ -n "${boot_cwd:-}" ]; then
+  if [ -n "$boot_cwd" ]; then
     if ! cd -- "$boot_cwd"; then
       printf 'could not re-enter bootstrapped code CWD: %s\n' "$boot_cwd" >&2
       exit 1
@@ -93,7 +97,7 @@ Record the printed `validator_report_file` path. A later Bash call must explicit
 
 **Validator error gate (before selection):** Inspect the captured JSON immediately. If `ok` is false, or if `report` is null while `checks.context_path` is non-null, surface the captured `errors` verbatim and stop before candidate selection, Step 2, Step 3, or Confirm Direction. Do not process `checks.explicit_sibling`, either candidate list, or any `report` field first. If `ok` is true, `report` is null, and `checks.context_path` is null, continue to the existing no-context handling below; that state is not an error.
 
-The validator deterministically selects the most recent `~/.config/sct/context-window-manager/<repo-slug>/CONTEXT-*.md` as the default `checks.context_file`, and also reports `checks.context_candidates`: every handoff written within 30 minutes (inclusive) of the newest one, newest-first, each as `{name, timestamp, summary}`.
+The validator deterministically selects the most recent `~/.config/sct/context-window-manager/<repo-slug>/CONTEXT-*.md` as the default `checks.context_file`, and also reports `checks.context_candidates`: every handoff written within 30 minutes (inclusive) of the newest one, newest-first, each as an object with `name`, `timestamp` and `summary`.
 
 Callers may pass a basename or an absolute/tilde path that resolves to an existing `CONTEXT-*.md` directly inside the current `save_dir`. An absolute/tilde path that instead resolves inside the canonical `save_dir` of a *registered sibling git worktree* (any linked worktree of this repo other than the current checkout) is now also accepted: the validator exposes its basename in `checks.context_file`, its canonical absolute path in `checks.context_path`, and the selection in `checks.explicit_sibling`. The sibling worktree's toplevel is the trust boundary; a valid recorded CWD inside that boundary becomes the drift/refs/continuity `report_cwd`, while missing, relative, inaccessible, or out-of-boundary recorded CWD metadata returns an explicit error. Any other context-file value still returns the explicit context-file contract error.
 
@@ -108,7 +112,7 @@ Callers may pass a basename or an absolute/tilde path that resolves to an existi
 
 **Bare-path-only argument.** Whenever you re-run the validator with `--context-file` (a candidate `<name>` here, or the bound `$selected_context_file` in Step 3), the value is ONLY that bare path or filename with nothing after it; these re-runs never carry the resume directive. Never append instruction prose (cd hints, "and make sure ..." guidance) to the argument; guidance text stays in your reasoning, never inside the value. The validator rejects a value whose first whitespace token ends in `.md` with a distinct "extra text was appended" diagnostic, so a glued-on instruction fails loudly instead of resuming the wrong file.
 
-If `checks.context_path` is null, no context files exist (see Error Handling) and you stop. The report file's full JSON payload (`{ok, checks:{context_file, context_path, explicit_sibling, context_candidates, cross_worktree_candidates}, report:{meta, drift, refs, plugin_cache, continuity}, errors}`) feeds Step 3.
+If `checks.context_path` is null, no context files exist (see Error Handling) and you stop. The report file's full JSON payload (top-level `ok`, `checks`, `report` and `errors`; `checks` holds `context_file`, `context_path`, `explicit_sibling`, `context_candidates` and `cross_worktree_candidates`; `report` holds `meta`, `drift`, `refs`, `plugin_cache` and `continuity`) feeds Step 3.
 
 ### Step 2: Display the previous session summary
 

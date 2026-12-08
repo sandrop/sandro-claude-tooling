@@ -1,7 +1,7 @@
 ---
 name: handoff
-version: 1.3.0
-version-date: 2026-11-12
+version: 1.4.0
+version-date: 2026-11-29
 description: This skill should be used when you run "/context-window-manager:handoff", ask to "save the session", "hand off the context window", or want to clear and later resume the current session. Saves session state to ~/.config/sct/context-window-manager/<repo-slug>/CONTEXT-{timestamp}-{suffix}.md (a random suffix keeps two same-second parallel handoffs from colliding) including a Session Metadata block that records the git HEAD SHA and branch, the working directory, the working-tree and remote state, the commits made, the task and PR being worked, and any ADRs recorded, so resume can verify rather than guess.
 ---
 
@@ -39,7 +39,7 @@ Save to: `~/.config/sct/context-window-manager/<repo-slug>/<filename>`, where `<
    - `checks.filename` is the freshly generated collision-resistant `CONTEXT-*.md` name for this handoff.
    - `checks.is_git` / `checks.head_resolvable` report whether cwd is a git repo and whether HEAD resolves.
    - `checks.capture` is a human-readable digest of what was recorded (`working_tree`, `staged`, `unstaged`, `untracked`, `stash_count`, `commit_count`, `remote_upstream`, `remote_pushed`, `cobtask_id`, `pr_number`, `adr_count`) for surfacing in step 5.
-   - `checks.retention` is the retention summary (`days`, `dirs_moved`). On every handoff the pre-flight moves each slug dir under the save root whose newest `CONTEXT-*.md` is at least N days old, whole, into `zArchives/YYYY-MM/<slug>/`, the month taken from that newest handoff. N comes from `[retention] days = N` in `~/.config/sct/context-window-manager/config.toml`, `SCT_CWM_RETENTION_DAYS` overrides it, and the default is 7. This session's own save dir is never moved. A bad value surfaces loudly as `checks.retention_error` and never aborts the handoff. Move-only; no handoff is ever deleted.
+   - `checks.retention` is the retention summary (`days`, `dirs_moved`). On every handoff the pre-flight moves each slug dir under the save root whose newest `CONTEXT-*.md` is at least N days old, whole, into `zArchives/YYYY-MM/<slug>/`, the month taken from that newest handoff. N comes from `[retention] days = N` in `~/.config/sct/context-window-manager/config.toml`, `SCT_CWM_RETENTION_DAYS` overrides it, and the default is 3. This session's own save dir is never moved. An archived handoff cannot be resumed: resume and the conductor never search `zArchives/`, and resume rejects a `--context-file` path there. To resume one, first move its slug dir back under the save root; raising N does not restore an archived dir, it only keeps future handoffs from being archived. A bad value surfaces loudly as `checks.retention_error` and never aborts the handoff. Move-only; no handoff is ever deleted.
    - `metadata_block` is the finished, ready-to-append Session Metadata block.
 
    If `ok` is false, surface the captured errors verbatim and stop.

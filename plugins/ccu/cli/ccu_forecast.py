@@ -217,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Resets at: {local_reset.strftime('%Y-%m-%d %H:%M:%S %Z')}")
     print(f"Current weekly usage: {used:.1f}%")
     projected = (
-        "inf" if fc.projected_pct == float("inf") else f"{fc.projected_pct:.1f}%"
+        "~inf" if fc.projected_pct == float("inf") else f"~{fc.projected_pct:.1f}%"
     )
     print(f"Projected finish: {projected}")
     print(f"Burn-down: {fc.burn_down_pct_per_active_day:.2f}%/active-day")

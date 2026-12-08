@@ -220,8 +220,12 @@ def _cmux_json(*args: str) -> dict | None:
 
 
 def _send(ref: str, line: str) -> bool:
-    # cmux turns the literal two-character `\n` into Enter, as the trio script does.
-    return _cmux("send", "--workspace", ref, line + "\\n") is not None
+    # Enter goes as its own key: a `\n` typed with the text lands as a newline in
+    # the prompt and never submits. No Enter after a failed send.
+    return (
+        _cmux("send", "--workspace", ref, line) is not None
+        and _cmux("send-key", "--workspace", ref, "Enter") is not None
+    )
 
 
 def _wait_for_rename(ref: str, name: str, timeout: float) -> bool:
@@ -313,7 +317,8 @@ def run(
     if existing:
         result["ref"] = existing
         if not _send(existing, resume_command):
-            result["notices"].append(paste)
+            # The line may be typed but not submitted, so clear it before pasting.
+            result["notices"].append(f"clear the prompt first, then {paste}")
             return skip(
                 f"could not send to existing {target.name} (prompt busy?){_why()}"
             )
@@ -357,9 +362,17 @@ def run(
         )
         return result
     if target.claude_color and not _send(ref, f"/color {target.claude_color}"):
-        result["notices"].append(f"could not send /color {target.claude_color}{_why()}")
+        # The /color text may still sit in the prompt, so typing the resume line
+        # after it could submit both as one command: stop and leave it to the user.
+        result["notices"].append(
+            f"could not send /color {target.claude_color}{_why()}; "
+            f"clear the prompt first, then {paste}"
+        )
+        return result
     if not _send(ref, resume_command):
-        result["notices"].append(f"could not send the resume line{_why()}; {paste}")
+        result["notices"].append(
+            f"could not send the resume line{_why()}; clear the prompt first, then {paste}"
+        )
     return result
 
 
