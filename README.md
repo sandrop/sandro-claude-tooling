@@ -3,6 +3,17 @@
 A curated [Claude Code](https://docs.claude.com/en/docs/claude-code) plugin
 marketplace.
 
+## About this project
+
+I built this for myself, to my own specs, to solve problems I actually have.
+You're welcome to use it, fork it, and bend it to your needs. Just know that
+it's a personal project, not a supported product: I fix things as time permits,
+and I may not get to issues or pull requests quickly unless something is
+significantly broken and a critical blocker. Collaboration is very welcome,
+though, especially if you're running it on a platform or OS I don't have access
+to (ahem Windows & Linux), or want to add workflows, integrations, or patterns I
+haven't thought of. If that's you, open an issue or a PR and let's chat.
+
 ## Add this marketplace
 
 ```bash
