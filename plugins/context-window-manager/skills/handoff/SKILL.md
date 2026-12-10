@@ -1,7 +1,7 @@
 ---
 name: handoff
-version: 1.4.0
-version-date: 2026-11-29
+version: 1.5.0
+version-date: 2026-12-10
 description: This skill should be used when you run "/context-window-manager:handoff", ask to "save the session", "hand off the context window", or want to clear and later resume the current session. Saves session state to ~/.config/sct/context-window-manager/<repo-slug>/CONTEXT-{timestamp}-{suffix}.md (a random suffix keeps two same-second parallel handoffs from colliding) including a Session Metadata block that records the git HEAD SHA and branch, the working directory, the working-tree and remote state, the commits made, the task and PR being worked, and any ADRs recorded, so resume can verify rather than guess.
 ---
 
@@ -82,10 +82,10 @@ Save to: `~/.config/sct/context-window-manager/<repo-slug>/<filename>`, where `<
    ```
    Put `checks.resume_command` verbatim on its own line between the markers, and start the closing `CWM_RESUME` line with no leading spaces. Never splice the line into a double-quoted or bare argument instead: it holds the repo directory name, and the quoted `'CWM_RESUME'` delimiter is what keeps the shell from running a `$(...)`, backtick or `$` in that name. That protection holds only while the value is one line. A repo directory name can contain a line break, and a line break lets the value put its own `CWM_RESUME` line inside the heredoc, end it early, and run whatever follows as shell. So if `checks.resume_command` contains a line break, do not run the command: print `Spawn skipped: the resume line spans more than one line` and skip the rest of Step 6.
 
-   Inside cmux, this opens the next workspace right after the current one in its group. It boots claude there with your `--model` and `--effort`, runs `/rename <name>`, waits for `Session renamed to: <name>`, and sends the resume line, so the new session starts the Next Steps with no menu. If a workspace with the target name already sits in the group, spawn reuses it and sends only the resume line. The current workspace is never changed. The script always exits 0 and prints JSON `{status, name, ref, reason, choices, notices}`. Print one line for the status:
+   Inside cmux, this opens the next workspace right after the current one in its group. It boots claude there with your `--model` and `--effort`, runs `/rename <name>`, waits for `Session renamed to: <name>`, and sends the resume line, so the new session starts the Next Steps with no menu. After each Enter it reads the screen and presses Enter again, up to 5 times, while the line still sits in the prompt box; a screen with no prompt box stops it after that Enter, unconfirmed. If a workspace with the target name already sits in the group, spawn reuses it and sends only the resume line. The current workspace is never changed. The script always exits 0 and prints JSON `{status, name, ref, reason, choices, notices}`. Print one line for the status:
    - `spawned`: `Spawned <name> (<ref>)`.
    - `reused`: `Resumed in existing <name>`.
-   - `skipped`: `Spawn skipped: <reason>`. The handoff still succeeded and the paste line above still works.
+   - `skipped`: `Spawn skipped: <reason>`. With `ref` null, add: The handoff still succeeded and the paste line above still works. With `ref` set, the resume line may already sit in that workspace's prompt, so add nothing and let the notices say what to do (press Enter there, check the workspace, or clear the prompt and then paste): pasting on top would add a second copy.
    - `needs-choice`: ask one AskUserQuestion with one option per `choices` entry, labeled `<suffix> (<color>)`, then rerun the same command with `--stage <suffix>` added after the closing `)"`.
 
    Show each `notices` line verbatim. A rename not confirmed within 30s skips the follow-ups with a notice telling you to paste the line by hand.

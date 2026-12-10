@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0 - 2026-12-10
+
+- Step 6: spawn confirms the resume line left the prompt, pressing Enter up to 5 times, and reports `skipped` with the workspace `ref` when it never submits or the screen shows no prompt box to confirm it. A `skipped` result with a `ref` prints only the reason and leaves the action to the notices, because pasting over a line already in the prompt would add a second copy. SCT-0090.
+
 ## 1.4.0 - 2026-11-29
 
 - The retention default drops from 7 days to 3. Step 1 now says an archived handoff cannot be resumed, since resume and the conductor never search `zArchives/`. SCT-0088.

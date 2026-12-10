@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 - 2026-12-10
+
+- Behavior change: spawn now confirms each line it types was submitted. After every `cmux send-key ... Enter` it waits 1 s, reads the target screen with `cmux read-screen`, and checks Claude Code's input box (the scrollback is ignored). While the line, or a `[Pasted text` placeholder, still sits in the box, spawn presses Enter again, up to 5 times. A screen it cannot read, or one with no `❯` prompt box (a dialog the last Enter may have opened), stops the retries at once, since another Enter could answer that dialog; the resume line then ends `skipped` with a notice to check the workspace. An unconfirmed `/color` stops before the resume line with a notice to check the workspace, not to clear the prompt. A resume line still in the prompt after 5 Enters ends `skipped`, never `reused` or `spawned`, with the workspace `ref` kept and a notice to press Enter in that workspace. A failed resume-line send on a new workspace now also ends `skipped` with `ref` kept, and a failed Enter is still not retried. Bump the plugin manifest and the marketplace catalog to 1.6.0, and the handoff skill to 1.5.0. SCT-0090.
+
 ## 1.5.1 - 2026-12-01
 
 - The resume recipe no longer trips the cobtask-workflow wave-guard backstop (CWF-0223). Its Step 0 and Step 1 Bash blocks held `${...}` expansions, and the guard refuses any call with a brace beside a `.config/sct` path, which every resume binds. The blocks are now brace-free with the same behavior (resume skill 1.2.1). Bump the plugin manifest and the marketplace catalog to 1.5.1. SCT-0089.

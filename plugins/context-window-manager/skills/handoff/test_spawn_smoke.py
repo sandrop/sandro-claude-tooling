@@ -29,6 +29,18 @@ suffix = "C-review"
 color = "green"
 """
 READS = (["workspace", "list", "--json"], ["workspace-group", "list", "--json"])
+EMPTY_SCREEN = str(
+    pathlib.Path(__file__).resolve().parent / "fixtures/screen-empty.txt"
+)
+# Runs spawn.py as __main__ with the 1 s pause before each submit check skipped,
+# so the suite does not wait a second per Enter.
+FAST_SUBMIT = (
+    "import runpy, sys, time\n"
+    "_sleep = time.sleep\n"
+    "time.sleep = lambda s: None if s == 1.0 else _sleep(s)\n"
+    "sys.argv = sys.argv[1:]\n"
+    "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+)
 
 FAKE_CMUX = """#!{python}
 import json, os, pathlib, sys
@@ -39,9 +51,9 @@ with open(log, "a") as f:
     f.write(json.dumps(args) + "\\n")
 
 
-def rc(name):
+def rc(name, default=0):
     p = d / name
-    return int(p.read_text()) if p.exists() else 0
+    return int(p.read_text()) if p.exists() else default
 
 
 if args[:2] == ["workspace", "list"]:
@@ -53,8 +65,21 @@ elif args[:2] == ["workspace", "create"]:
 elif args[0] == "workspace-action":
     sys.exit(rc("action_rc"))
 elif args[0] == "read-screen":
-    # The confirmation shows only after `screen_delay` polls have come back empty.
     calls = [json.loads(line) for line in log.read_text().splitlines()]
+    sends = [i for i, c in enumerate(calls) if c[0] == "send"]
+    if sends and (d / "no_box").exists():
+        print("Allow this tool call?\\n  1. Yes\\n  2. No")
+        sys.exit(0)
+    if sends:
+        # After a send, the typed line sits in the prompt box of a real capture
+        # until `submit_after` Enters have arrived since that send.
+        rows = pathlib.Path({fixtures!r}).read_text().splitlines()
+        enters = sum(c[0] == "send-key" for c in calls[sends[-1]:])
+        if enters < rc("submit_after", 1):
+            rows[rows.index("\\u276f")] = "\\u276f\\u00a0" + calls[sends[-1]][3]
+        print("\\n".join(rows))
+        sys.exit(0)
+    # The confirmation shows only after `screen_delay` polls have come back empty.
     polls = sum(c[0] == "read-screen" for c in calls)
     screen = d / "screen.txt"
     shown = screen.exists() and polls > rc("screen_delay")
@@ -110,7 +135,7 @@ def fake(tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     cmux = bin_dir / "cmux"
-    cmux.write_text(FAKE_CMUX.format(python=sys.executable))
+    cmux.write_text(FAKE_CMUX.format(python=sys.executable, fixtures=EMPTY_SCREEN))
     cmux.chmod(0o755)
     state = tmp_path / "state"
     state.mkdir()
@@ -147,7 +172,7 @@ def fake(tmp_path):
                 **(env or {}),
             }
             full_env = {k: v for k, v in full_env.items() if v is not None}
-            prefix = ["-c", code] if code else []
+            prefix = ["-c", code or FAST_SUBMIT]
             r = subprocess.run(
                 [sys.executable, *prefix, SPAWN, "--resume-command", RESUME, *args],
                 cwd=workdir,
@@ -218,8 +243,10 @@ def test_create_path_exact_call_sequence(fake):
         ["read-screen", "--workspace", "workspace:9"],
         ["send", "--workspace", "workspace:9", "/color yellow"],
         ["send-key", "--workspace", "workspace:9", "Enter"],
+        ["read-screen", "--workspace", "workspace:9"],
         ["send", "--workspace", "workspace:9", RESUME],
         ["send-key", "--workspace", "workspace:9", "Enter"],
+        ["read-screen", "--workspace", "workspace:9"],
     ]
 
 
@@ -277,7 +304,9 @@ def test_reuse_path_enter_failure_falls_back_to_paste(fake):
     (fake.dir / "send_key_rc").write_text("1")
     out = fake.run()
     assert out["status"] == "skipped"
-    assert out["reason"].startswith("could not send to existing task42-B-implement")
+    assert out["reason"] == (
+        "could not send the resume line to task42-B-implement (cmux send-key exited 1)"
+    )
     assert out["notices"] == [
         f"clear the prompt first, then paste this in the new session by hand: {RESUME}"
     ]
@@ -404,8 +433,10 @@ def test_rename_confirmed_after_empty_polls_then_sends(fake):
         poll,
         ["send", "--workspace", "workspace:9", "/color yellow"],
         ["send-key", "--workspace", "workspace:9", "Enter"],
+        poll,
         ["send", "--workspace", "workspace:9", RESUME],
         ["send-key", "--workspace", "workspace:9", "Enter"],
+        poll,
     ]
 
 
@@ -472,16 +503,16 @@ def test_create_path_resume_enter_failure_gives_paste_line(fake):
     )
     (fake.dir / "send_key_rc").write_text("1")
     out = fake.run()
-    assert (out["status"], out["ref"]) == ("spawned", "workspace:9")
+    assert (out["status"], out["ref"]) == ("skipped", "workspace:9")
     assert [c for c in fake.calls() if c[0].startswith("send")] == [
         ["send", "--workspace", "workspace:9", RESUME],
         ["send-key", "--workspace", "workspace:9", "Enter"],
     ]
+    assert out["reason"] == (
+        "could not send the resume line to task42-A-plan-2 (cmux send-key exited 1)"
+    )
     assert out["notices"] == [
-        (
-            "could not send the resume line (cmux send-key exited 1); "
-            f"clear the prompt first, then paste this in the new session by hand: {RESUME}"
-        )
+        f"clear the prompt first, then paste this in the new session by hand: {RESUME}"
     ]
 
 
@@ -505,3 +536,110 @@ def test_unexpected_error_after_create_keeps_ref_and_paste_line(fake):
         )
     ]
     assert not [c for c in fake.calls() if c[0] == "send"]
+
+
+EXISTING_B = {
+    "id": "X",
+    "ref": "workspace:6",
+    "title": "task42-B-implement",
+    "custom_color": "#7D6608",
+    "current_directory": "/elsewhere",
+}
+PRESS_ENTER = "press Enter in task42-B-implement to submit the resume line"
+NOT_SUBMITTED = "line still in the prompt after 5 Enter attempts"
+
+
+def _enters(fake):
+    return [c for c in fake.calls() if c[0] == "send-key"]
+
+
+def test_reuse_path_retries_enter_until_the_prompt_clears(fake):
+    fake.setup(_workspaces(EXISTING_B), _groups(("workspace:5", "workspace:6")))
+    (fake.dir / "submit_after").write_text("3")
+    out = fake.run()
+    assert (out["status"], out["ref"], out["notices"]) == ("reused", "workspace:6", [])
+    assert len(_enters(fake)) == 3
+
+
+def test_reuse_path_never_submitted_is_skipped_with_press_enter(fake):
+    fake.setup(_workspaces(EXISTING_B), _groups(("workspace:5", "workspace:6")))
+    (fake.dir / "submit_after").write_text("99")
+    out = fake.run()
+    assert (out["status"], out["ref"]) == ("skipped", "workspace:6")
+    assert out["reason"] == (
+        f"resume line not submitted in task42-B-implement ({NOT_SUBMITTED})"
+    )
+    assert out["notices"] == [PRESS_ENTER]
+    assert len(_enters(fake)) == 5
+
+
+def test_create_path_never_submitted_keeps_ref_and_says_press_enter(fake):
+    fake.setup(
+        _workspaces(title="task42-A-plan-1"),
+        _groups(),
+        config=None,
+        screen="Session renamed to: task42-A-plan-2",
+    )
+    (fake.dir / "submit_after").write_text("99")
+    out = fake.run()
+    assert (out["status"], out["ref"]) == ("skipped", "workspace:9")
+    assert out["reason"] == (
+        f"resume line not submitted in task42-A-plan-2 ({NOT_SUBMITTED})"
+    )
+    assert out["notices"] == [
+        "press Enter in task42-A-plan-2 to submit the resume line"
+    ]
+
+
+def test_unsubmitted_slash_color_stops_before_the_resume_line(fake):
+    fake.setup(
+        _workspaces(), _groups(), screen="Session renamed to: task42-B-implement"
+    )
+    (fake.dir / "submit_after").write_text("99")
+    out = fake.run()
+    assert (out["status"], out["ref"]) == ("spawned", "workspace:9")
+    assert [c for c in fake.calls() if c[0] == "send"] == [
+        ["send", "--workspace", "workspace:9", "/color yellow"],
+    ]
+    (notice,) = out["notices"]
+    assert notice.startswith(f"could not send /color yellow ({NOT_SUBMITTED})")
+
+
+def test_reuse_path_unrecognized_screen_stops_after_one_enter(fake):
+    fake.setup(_workspaces(EXISTING_B), _groups(("workspace:5", "workspace:6")))
+    (fake.dir / "no_box").write_text("")
+    out = fake.run()
+    assert (out["status"], out["ref"]) == ("skipped", "workspace:6")
+    assert out["reason"] == (
+        "could not confirm the resume line submitted in task42-B-implement "
+        "(submit not confirmed: no recognizable prompt box on screen)"
+    )
+    assert out["notices"] == [
+        (
+            "check task42-B-implement: if the resume line is still in the prompt, "
+            "press Enter there"
+        )
+    ]
+    # A dialog may follow a submitted line, so no second Enter answers it.
+    assert len(_enters(fake)) == 1
+
+
+def test_unconfirmed_slash_color_says_check_not_clear(fake):
+    fake.setup(
+        _workspaces(), _groups(), screen="Session renamed to: task42-B-implement"
+    )
+    (fake.dir / "no_box").write_text("")
+    out = fake.run()
+    assert (out["status"], out["ref"]) == ("spawned", "workspace:9")
+    assert [c for c in fake.calls() if c[0] == "send"] == [
+        ["send", "--workspace", "workspace:9", "/color yellow"],
+    ]
+    assert len(_enters(fake)) == 1
+    assert out["notices"] == [
+        (
+            "could not confirm /color yellow submitted (submit not confirmed: "
+            "no recognizable prompt box on screen); check task42-B-implement: "
+            "press Enter there if /color yellow is still in the prompt, then "
+            f"paste this in the new session by hand: {RESUME}"
+        )
+    ]

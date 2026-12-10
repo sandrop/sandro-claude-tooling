@@ -1,0 +1,35 @@
+│ Otherwise memory builds passively as work happens.                             ⠈⢠⡏⢠⡶⢋⢸ ⡙⣆⠹⣦⡼⠁ │
+│                                                                                  ⠙⠛⢠⠞⠘⡆⠧⣽⠶    │
+│ Live activity: http://localhost:37777                                                         │
+│ ✨ 30 Day Free Trial — memory runs off-plan. Get up to 100% more usage from                   │
+│ your plan https://cmem.ai/pro?from=welcome-hint                                               │
+│ How it works: `/how-it-works`                                                                 │
+│                                                                                               │
+│ This message disappears once the first observation lands.                                     │
+╰───────────────────────────────────────────────────────────────────────────────────────────────╯
+
+❯ /rename race2
+  ⎿  Session renamed to: race2
+
+⏺ Unknown command: /zz-sct0090-noop
+
+⏺ Args from unknown skill: --context-file /Users/dev/.config/sct/context-window-manage
+  r/feat-task42-x/CONTEXT-2026-12-10-15-49-49-race2.md and continue
+  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+❯ Reply with only the word ok and nothing else. This sentence pads the prompt for the task42
+  reproduction so it wraps across rows in a narrow pane, the way a long handoff resume line does
+  when spawn types it into a workspace.
+
+· Sharing and caring…
+  ⎿  Tip: You have 39 plugins you haven't used lately. Turn them off in /plugin to save context
+     and start faster.
+● full  $0.00  0s                                              Review  Audit  Board  Details [-]
+
+───────────────────────────────────────────────────────────────────────────────────────── race2 ─
+❯
+─────────────────────────────────────────────────────────────────────────────────────────────────
+  Context: ░░░░░░░░░░ 0/1.0M (0%) | Model: Opus 5.5 | Thinking: medium | Session: <1m
+  Weekly: 34.0% | Weekly Reset: 4d 9hr 5m | Pace: ~91.7% | In: — | Out: — | 15:54
+  cwd: .../scratchpad/repro-sct0090 | git: ⎇ no git (no git)
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt

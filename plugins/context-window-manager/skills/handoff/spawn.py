@@ -14,6 +14,13 @@ The exit code is always 0: a spawn failure never fails the handoff. A failed
 cmux call's exit code and stderr (or exception) are added to the reason or
 notice it causes.
 
+Each typed line counts as sent only once `cmux read-screen` shows Claude Code's
+input box clear of it; Enter is pressed again, up to SUBMIT_ATTEMPTS times, only
+while the box is seen still holding it. A screen that cannot be read or shows no
+recognizable box stops the retries unconfirmed. A resume line that never leaves
+the prompt, cannot be confirmed, or fails to send, ends "skipped" with "ref"
+kept and a notice saying what to do in that workspace.
+
 Optional config at SAVE_ROOT/config.toml switches naming to stage advance:
     [[spawn.stages]]
     suffix = "A-plan"
@@ -42,6 +49,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 try:
     import tomllib
@@ -53,6 +61,11 @@ COMMON = Path(__file__).resolve().parent.parent.parent / "lib" / "context-window
 # Why the most recent cmux call failed (exit code and stderr, or the exception),
 # so a skip reason or notice can say more than "failed".
 _last_failure = {"detail": ""}
+
+# Enter presses before a typed line counts as unsubmitted, and the pause before
+# each screen read.
+SUBMIT_ATTEMPTS = 5
+SUBMIT_DELAY = 1.0
 
 
 class SpawnConfigError(Exception):
@@ -219,13 +232,58 @@ def _cmux_json(*args: str) -> dict | None:
     return data
 
 
-def _send(ref: str, line: str) -> bool:
-    # Enter goes as its own key: a `\n` typed with the text lands as a newline in
-    # the prompt and never submits. No Enter after a failed send.
-    return (
-        _cmux("send", "--workspace", ref, line) is not None
-        and _cmux("send-key", "--workspace", ref, "Enter") is not None
+def _prompt_state(screen: str, line: str) -> Literal["held", "clear", "unknown"]:
+    """Whether `screen` shows Claude Code's input box holding `line`.
+
+    The box is the rows between the last two rows starting with a rule (the
+    upper one may carry the session name), and its first row must start with
+    the `❯` prompt marker; anything else is "unknown", since a dialog or other
+    view cannot confirm a submit. Whitespace is dropped before matching
+    because a long line wraps, possibly mid-word. The `[Pasted text`
+    placeholder counts as held.
+    """
+    rows = screen.splitlines()
+    rules = [i for i, row in enumerate(rows) if row.startswith("───")]
+    if len(rules) < 2:
+        return "unknown"
+    box_rows = rows[rules[-2] + 1 : rules[-1]]
+    if not box_rows or not box_rows[0].startswith("❯"):
+        return "unknown"
+    box = "".join("".join(box_rows).split())
+    if "".join(line.split())[:40] in box or "[Pasted" in box:
+        return "held"
+    return "clear"
+
+
+def _send(
+    ref: str, line: str
+) -> Literal["submitted", "failed", "unsubmitted", "unconfirmed"]:
+    # Enter goes as its own key: a `\n` typed with the text never
+    # submits cleanly. No Enter after a failed send, and a failed Enter is not
+    # retried. An accepted Enter can still leave the line in the prompt, so the
+    # screen decides; resending Enter on a clear prompt submits nothing.
+    if _cmux("send", "--workspace", ref, line) is None:
+        return "failed"
+    for _ in range(SUBMIT_ATTEMPTS):
+        if _cmux("send-key", "--workspace", ref, "Enter") is None:
+            return "failed"
+        time.sleep(SUBMIT_DELAY)
+        screen = _cmux("read-screen", "--workspace", ref)
+        state = "unknown" if screen is None else _prompt_state(screen, line)
+        if state == "clear":
+            return "submitted"
+        if state == "unknown":
+            # Only a box seen holding the line earns another Enter: the last one
+            # may have submitted it and opened a dialog that Enter would answer.
+            why = _last_failure["detail"] if screen is None else ""
+            _last_failure["detail"] = "submit not confirmed: " + (
+                why or "no recognizable prompt box on screen"
+            )
+            return "unconfirmed"
+    _last_failure["detail"] = (
+        f"line still in the prompt after {SUBMIT_ATTEMPTS} Enter attempts"
     )
+    return "unsubmitted"
 
 
 def _wait_for_rename(ref: str, name: str, timeout: float) -> bool:
@@ -265,6 +323,28 @@ def run(
     def skip(reason: str) -> dict:
         result["reason"] = reason
         return result
+
+    def send_resume(ref: str, name: str, status: str) -> dict:
+        # The ref stays set on every outcome so the user can find the workspace.
+        outcome = _send(ref, resume_command)
+        if outcome == "submitted":
+            result["status"] = status
+            return result
+        result["status"] = "skipped"
+        if outcome == "unsubmitted":
+            result["notices"].append(f"press Enter in {name} to submit the resume line")
+            return skip(f"resume line not submitted in {name}{_why()}")
+        if outcome == "unconfirmed":
+            result["notices"].append(
+                f"check {name}: if the resume line is still in the prompt, "
+                "press Enter there"
+            )
+            return skip(
+                f"could not confirm the resume line submitted in {name}{_why()}"
+            )
+        # The line may be typed but not submitted, so clear it before pasting.
+        result["notices"].append(f"clear the prompt first, then {paste}")
+        return skip(f"could not send the resume line to {name}{_why()}")
 
     if os.environ.get("SCT_CWM_SPAWN") == "0":
         return skip("SCT_CWM_SPAWN=0")
@@ -316,14 +396,7 @@ def run(
     )
     if existing:
         result["ref"] = existing
-        if not _send(existing, resume_command):
-            # The line may be typed but not submitted, so clear it before pasting.
-            result["notices"].append(f"clear the prompt first, then {paste}")
-            return skip(
-                f"could not send to existing {target.name} (prompt busy?){_why()}"
-            )
-        result["status"] = "reused"
-        return result
+        return send_resume(existing, target.name, "reused")
 
     create = [
         "workspace",
@@ -361,19 +434,23 @@ def run(
             f"rename not confirmed in {rename_timeout:g}s{_why()}; {paste}"
         )
         return result
-    if target.claude_color and not _send(ref, f"/color {target.claude_color}"):
-        # The /color text may still sit in the prompt, so typing the resume line
-        # after it could submit both as one command: stop and leave it to the user.
+    color_line = f"/color {target.claude_color}"
+    outcome = _send(ref, color_line) if target.claude_color else "submitted"
+    # The /color text may still sit in the prompt, so typing the resume line
+    # after it could submit both as one command: stop and leave it to the user.
+    if outcome == "unconfirmed":
+        # The screen may show a dialog rather than a prompt to clear.
         result["notices"].append(
-            f"could not send /color {target.claude_color}{_why()}; "
-            f"clear the prompt first, then {paste}"
+            f"could not confirm {color_line} submitted{_why()}; check {target.name}: "
+            f"press Enter there if {color_line} is still in the prompt, then {paste}"
         )
         return result
-    if not _send(ref, resume_command):
+    if outcome != "submitted":
         result["notices"].append(
-            f"could not send the resume line{_why()}; clear the prompt first, then {paste}"
+            f"could not send {color_line}{_why()}; clear the prompt first, then {paste}"
         )
-    return result
+        return result
+    return send_resume(ref, target.name, "spawned")
 
 
 def main() -> None:

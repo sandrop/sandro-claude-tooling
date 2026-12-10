@@ -1,0 +1,35 @@
+│                                                                                ⣸⢁⣉⠲⣌⣦⣷⣿⣴⣫⠶⠒⠚⠃ │
+│ `/learn-codebase` is available if the user wants to front-load the entire      ⡴⠋⣉⣙⣒⣿⣿⣿⣿⣒⡚⠛⢦⣹ │
+│ repo into memory in a single pass (~5 minutes on a typical repo, optional).    ⢰⠟⢉⣤⠴⢫⢿⠿⡑⢮⣉⠳⣌⡋ │
+│ Otherwise memory builds passively as work happens.                             ⠈⢠⡏⢠⡶⢋⢸ ⡙⣆⠹⣦⡼⠁ │
+│                                                                                  ⠙⠛⢠⠞⠘⡆⠧⣽⠶    │
+│ Live activity: http://localhost:37777                                                         │
+│ ✨ 30 Day Free Trial — memory runs off-plan. Get up to 100% more usage from                   │
+│ your plan https://cmem.ai/pro?from=welcome-hint                                               │
+│ How it works: `/how-it-works`                                                                 │
+│                                                                                               │
+│ This message disappears once the first observation lands.                                     │
+╰───────────────────────────────────────────────────────────────────────────────────────────────╯
+
+❯ Create an empty file named probe.txt in the current directory using the Bash tool with touch.
+  Do nothing else.
+
+  Creating empty probe.txt
+  ⎿  $ touch probe.txt
+
+─────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Tip: auto mode handles these prompts for you — choose "switch to auto mode" below
+ Create empty probe.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ touch probe.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to
+      /private/tmp/claude-501/-Users-dev-Documents-GitHub-devp-dev-claude-tooling-dev/d
+      596f729-c7d2-40e2-b936-0909a3255a88/scratchpad/repro-sct0090-dialog from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No
+
+ Esc to cancel · Tab to amend

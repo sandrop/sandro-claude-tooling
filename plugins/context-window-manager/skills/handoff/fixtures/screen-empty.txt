@@ -1,0 +1,35 @@
+│ # claude-mem status                                                                           │
+│                                                                                               │
+│ This project has no memory yet. This session will seed it.                                    │
+│                                                                                  ⣀⠤⣼⠛⡇⢸⠟⣓⣤⣀   │
+│ Memory injection starts on your second session in a project.                    ⣀⡛⠲⣌⢣⡇⢨⡾⢉⡤⠿⢀  │
+│                                                                                ⣸⢁⣉⠲⣌⣦⣷⣿⣴⣫⠶⠒⠚⠃ │
+│ `/learn-codebase` is available if the user wants to front-load the entire      ⡴⠋⣉⣙⣒⣿⣿⣿⣿⣒⡚⠛⢦⣹ │
+│ repo into memory in a single pass (~5 minutes on a typical repo, optional).    ⢰⠟⢉⣤⠴⢫⢿⠿⡑⢮⣉⠳⣌⡋ │
+│ Otherwise memory builds passively as work happens.                             ⠈⢠⡏⢠⡶⢋⢸ ⡙⣆⠹⣦⡼⠁ │
+│                                                                                  ⠙⠛⢠⠞⠘⡆⠧⣽⠶    │
+│ Live activity: http://localhost:37777                                                         │
+│ ✨ 30 Day Free Trial — memory runs off-plan. Get up to 100% more usage from                   │
+│ your plan https://cmem.ai/pro?from=welcome-hint                                               │
+│ How it works: `/how-it-works`                                                                 │
+│                                                                                               │
+│ This message disappears once the first observation lands.                                     │
+╰───────────────────────────────────────────────────────────────────────────────────────────────╯
+
+❯ /rename race3
+  ⎿  Session renamed to: race3
+
+⏺ Unknown command: /zz-sct0090-noop
+
+⏺ Args from unknown skill: --context-file /Users/dev/.config/sct/context-window-manage
+  r/feat-task42-x/CONTEXT-2026-12-10-15-49-49-race3.md and continue
+  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+● full  $0.00  0s                                              Review  Audit  Board  Details [-]
+
+───────────────────────────────────────────────────────────────────────────────────────── race3 ─
+❯
+─────────────────────────────────────────────────────────────────────────────────────────────────
+  Context: ░░░░░░░░░░ 0/1.0M (0%) | Model: Opus 5.5 | Thinking: medium | Session: <1m
+  Weekly: 34.0% | Weekly Reset: 4d 9hr 4m | Pace: ~91.7% | In: — | Out: — | 15:55
+  cwd: .../scratchpad/repro-sct0090 | git: ⎇ no git (no git)
+  ⏵⏵ auto mode on (shift+tab to cycle)
